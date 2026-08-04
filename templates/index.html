@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Workout Tracker</title>
+<style>
+  :root {
+    --bg: #111318;
+    --card: #1b1e26;
+    --border: #2c303b;
+    --text: #f0f1f4;
+    --muted: #9096a3;
+    --accent: #4f8dfd;
+    --accent-text: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+    padding-bottom: 48px;
+  }
+  h1 {
+    font-size: 1.3rem;
+    margin: 0 0 16px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin: 12px 0 6px;
+  }
+  label:first-of-type { margin-top: 0; }
+  input {
+    width: 100%;
+    font-size: 1.1rem;
+    padding: 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #10121a;
+    color: var(--text);
+  }
+  input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .autocomplete-wrap {
+    position: relative;
+  }
+  .autocomplete-list {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-height: 240px;
+    overflow-y: auto;
+    z-index: 20;
+    display: none;
+  }
+  .autocomplete-list.open { display: block; }
+  .autocomplete-item {
+    padding: 14px;
+    font-size: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .autocomplete-item:last-child { border-bottom: none; }
+  .autocomplete-item:active { background: var(--border); }
+  .existing-entries {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #10121a;
+    border: 1px solid var(--border);
+    display: none;
+  }
+  .existing-entries.open { display: block; }
+  .existing-entries h3 {
+    margin: 0 0 6px;
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .existing-entries .row {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    font-size: 0.95rem;
+  }
+  button {
+    width: 100%;
+    margin-top: 16px;
+    padding: 16px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  button:active { opacity: 0.85; }
+  .status {
+    margin-top: 10px;
+    font-size: 0.9rem;
+    min-height: 1.2em;
+  }
+  .status.error { color: #ff6b6b; }
+  .status.ok { color: #6bd97a; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .movement-group {
+    margin-bottom: 18px;
+  }
+  .movement-group h2 {
+    font-size: 1.05rem;
+    margin: 0 0 8px;
+    color: var(--accent);
+  }
+  .movement-group table th,
+  .movement-group table td {
+    text-align: left;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.95rem;
+  }
+  .movement-group table th {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+  }
+  .empty {
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+</style>
+</head>
+<body>
+
+<h1>Workout Tracker</h1>
+
+<div class="card">
+  <label for="movement">Movement</label>
+  <div class="autocomplete-wrap">
+    <input id="movement" type="text" autocomplete="off" placeholder="e.g. Deadlift">
+    <div id="autocomplete-list" class="autocomplete-list"></div>
+  </div>
+
+  <div id="existing-entries" class="existing-entries">
+    <h3 id="existing-entries-title">Existing entries</h3>
+    <div id="existing-entries-body"></div>
+  </div>
+
+  <label for="rep_max">Rep Max</label>
+  <input id="rep_max" type="number" inputmode="numeric" min="1" step="1" placeholder="e.g. 3">
+
+  <label for="weight">Weight</label>
+  <input id="weight" type="number" inputmode="numeric" min="0" step="any" placeholder="e.g. 215">
+
+  <button id="save-btn">Save</button>
+  <div id="status" class="status"></div>
+</div>
+
+<div id="table-container"></div>
+
+<script>
+  const movementInput = document.getElementById('movement');
+  const autocompleteList = document.getElementById('autocomplete-list');
+  const existingEntries = document.getElementById('existing-entries');
+  const existingEntriesTitle = document.getElementById('existing-entries-title');
+  const existingEntriesBody = document.getElementById('existing-entries-body');
+  const repMaxInput = document.getElementById('rep_max');
+  const weightInput = document.getElementById('weight');
+  const saveBtn = document.getElementById('save-btn');
+  const statusEl = document.getElementById('status');
+  const tableContainer = document.getElementById('table-container');
+
+  let allLifts = [];
+
+  async function loadLifts() {
+    const res = await fetch('/api/lifts');
+    allLifts = await res.json();
+    renderTable();
+  }
+
+  function distinctMovements() {
+    const seen = new Set();
+    const result = [];
+    for (const lift of allLifts) {
+      if (!seen.has(lift.movement)) {
+        seen.add(lift.movement);
+        result.push(lift.movement);
+      }
+    }
+    return result;
+  }
+
+  function renderAutocomplete(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      autocompleteList.classList.remove('open');
+      autocompleteList.innerHTML = '';
+      return;
+    }
+    const matches = distinctMovements().filter(m => m.toLowerCase().includes(q));
+    if (matches.length === 0) {
+      autocompleteList.classList.remove('open');
+      autocompleteList.innerHTML = '';
+      return;
+    }
+    autocompleteList.innerHTML = matches.slice(0, 10).map(m =>
+      `<div class="autocomplete-item" data-movement="${escapeHtml(m)}">${escapeHtml(m)}</div>`
+    ).join('');
+    autocompleteList.classList.add('open');
+  }
+
+  function showExistingEntries(movement) {
+    const entries = allLifts
+      .filter(l => l.movement === movement)
+      .sort((a, b) => a.rep_max - b.rep_max);
+    if (entries.length === 0) {
+      existingEntries.classList.remove('open');
+      existingEntriesBody.innerHTML = '';
+      return;
+    }
+    existingEntriesTitle.textContent = `Existing entries for ${movement}`;
+    existingEntriesBody.innerHTML = entries.map(e =>
+      `<div class="row"><span>${e.rep_max}RM</span><span>${e.weight}</span></div>`
+    ).join('');
+    existingEntries.classList.add('open');
+  }
+
+  function hideExistingEntries() {
+    existingEntries.classList.remove('open');
+    existingEntriesBody.innerHTML = '';
+  }
+
+  movementInput.addEventListener('input', () => {
+    renderAutocomplete(movementInput.value);
+    const exact = allLifts.find(l => l.movement === movementInput.value);
+    if (exact) {
+      showExistingEntries(exact.movement);
+    } else {
+      hideExistingEntries();
+    }
+  });
+
+  autocompleteList.addEventListener('click', (e) => {
+    const item = e.target.closest('.autocomplete-item');
+    if (!item) return;
+    const movement = item.dataset.movement;
+    movementInput.value = movement;
+    autocompleteList.classList.remove('open');
+    autocompleteList.innerHTML = '';
+    showExistingEntries(movement);
+    repMaxInput.focus();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.autocomplete-wrap')) {
+      autocompleteList.classList.remove('open');
+    }
+  });
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function formatDate(ts) {
+    if (!ts) return '';
+    const d = new Date(ts.replace(' ', 'T') + 'Z');
+    if (isNaN(d.getTime())) return ts;
+    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+
+  function renderTable() {
+    if (allLifts.length === 0) {
+      tableContainer.innerHTML = '<p class="empty">No lifts logged yet.</p>';
+      return;
+    }
+    const groups = [];
+    const byMovement = new Map();
+    for (const lift of allLifts) {
+      if (!byMovement.has(lift.movement)) {
+        byMovement.set(lift.movement, []);
+        groups.push(lift.movement);
+      }
+      byMovement.get(lift.movement).push(lift);
+    }
+    tableContainer.innerHTML = groups.map(movement => {
+      const rows = byMovement.get(movement).map(l => `
+        <tr>
+          <td>${l.rep_max}RM</td>
+          <td>${l.weight}</td>
+          <td>${formatDate(l.updated_at)}</td>
+        </tr>
+      `).join('');
+      return `
+        <div class="movement-group">
+          <h2>${escapeHtml(movement)}</h2>
+          <table>
+            <thead>
+              <tr><th>Rep Max</th><th>Weight</th><th>Updated</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function setStatus(message, type) {
+    statusEl.textContent = message;
+    statusEl.className = 'status' + (type ? ' ' + type : '');
+  }
+
+  async function saveLift() {
+    const movement = movementInput.value.trim();
+    const rep_max = repMaxInput.value;
+    const weight = weightInput.value;
+
+    if (!movement || !rep_max || !weight) {
+      setStatus('Fill in all fields.', 'error');
+      return;
+    }
+
+    saveBtn.disabled = true;
+    setStatus('Saving...', '');
+    try {
+      const res = await fetch('/api/lifts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ movement, rep_max, weight })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus(data.error || 'Something went wrong.', 'error');
+        return;
+      }
+      setStatus('Saved.', 'ok');
+      repMaxInput.value = '';
+      weightInput.value = '';
+      await loadLifts();
+      showExistingEntries(movement);
+    } catch (err) {
+      setStatus('Network error.', 'error');
+    } finally {
+      saveBtn.disabled = false;
+    }
+  }
+
+  saveBtn.addEventListener('click', saveLift);
+
+  loadLifts();
+</script>
+
+</body>
+</html>

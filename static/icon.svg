@@ -1,0 +1,37 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e2530"/>
+      <stop offset="100%" stop-color="#0d1117"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f5f7fa"/>
+      <stop offset="100%" stop-color="#c9d1d9"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3b8bff"/>
+      <stop offset="100%" stop-color="#1f5fd6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- background -->
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+
+  <!-- barbell, centered, slight tilt for energy -->
+  <g transform="rotate(-8 256 256)">
+    <!-- bar -->
+    <rect x="70" y="242" width="372" height="28" rx="14" fill="url(#bar)"/>
+
+    <!-- LEFT SIDE: biggest plate innermost, smaller plate outside -->
+    <rect x="128" y="170" width="28" height="172" rx="8" fill="url(#accent)"/>
+    <rect x="98" y="202" width="20" height="108" rx="7" fill="#e6e9ee"/>
+
+    <!-- RIGHT SIDE: mirrored -->
+    <rect x="356" y="170" width="28" height="172" rx="8" fill="url(#accent)"/>
+    <rect x="394" y="202" width="20" height="108" rx="7" fill="#e6e9ee"/>
+
+    <!-- collars, tight against the innermost plates -->
+    <rect x="156" y="228" width="10" height="56" rx="4" fill="#6b7178"/>
+    <rect x="346" y="228" width="10" height="56" rx="4" fill="#6b7178"/>
+  </g>
+</svg>
